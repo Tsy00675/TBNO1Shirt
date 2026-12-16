@@ -1,0 +1,9 @@
+# Secrets & local environment
+.env
+.env.local
+.clasprc.json
+*.secret
+*.key
+node_modules/
+.DS_Store
+Thumbs.db
