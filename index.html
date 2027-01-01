@@ -808,7 +808,7 @@
               </div>
             </div>
             <div class="flex flex-col sm:flex-row gap-2">
-              <input type="text" id="adminScanInput" placeholder="ยิง QR หรือพิมพ์เลขที่ใบจอง เช่น TBN27-0001" class="w-full sm:flex-1 min-w-0 rounded-xl border border-slate-300 px-3 py-2.5 sm:py-2 text-xs sm:text-sm outline-none focus:ring-2 focus:ring-red-500" onkeydown="if(event.key==='Enter') handleQuickScan(this.value)">
+              <input type="text" id="adminScanInput" placeholder="ยิง QR / เลขใบจอง / ชื่อ / นามสกุล / เบอร์โทร" class="w-full sm:flex-1 min-w-0 rounded-xl border border-slate-300 px-3 py-2.5 sm:py-2 text-xs sm:text-sm outline-none focus:ring-2 focus:ring-red-500" onkeydown="if(event.key==='Enter') handleQuickScan(this.value)">
               <div class="grid grid-cols-2 sm:flex gap-2 shrink-0">
                 <button type="button" onclick="handleQuickScan(document.getElementById('adminScanInput').value)" class="bg-slate-800 hover:bg-slate-900 text-white px-3 py-2.5 sm:py-2 rounded-xl text-xs font-medium whitespace-nowrap active:scale-[0.98] transition">ค้นหา/รับเสื้อ</button>
                 <button type="button" onclick="openFastDeskModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2.5 sm:py-2 rounded-xl text-xs font-medium whitespace-nowrap active:scale-[0.98] transition" title="ค้นหาด่วนด้วย 4 ตัวท้ายเบอร์โทรหรือชื่อ"><i class="fa-solid fa-bolt mr-1"></i> 4 ตัวท้าย</button>
@@ -895,7 +895,7 @@
               </select>
             </div>
             <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-              <input type="text" id="adminSearchInput" oninput="renderAdminTable()" placeholder="ค้นหาชื่อ, เบอร์โทร, เลขที่ใบจอง..." class="w-full sm:w-64 min-w-0 flex-1 rounded-xl border border-slate-300 px-3 py-2 sm:py-1.5 text-xs sm:text-sm outline-none focus:ring-2 focus:ring-red-500">
+              <input type="text" id="adminSearchInput" oninput="renderAdminTable()" placeholder="ค้นหาชื่อ, นามสกุล, เบอร์โทร, หน่วยงาน, เลขใบจอง..." class="w-full sm:w-64 min-w-0 flex-1 rounded-xl border border-slate-300 px-3 py-2 sm:py-1.5 text-xs sm:text-sm outline-none focus:ring-2 focus:ring-red-500">
               <button type="button" onclick="openKioskModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 shadow-sm whitespace-nowrap">
                 <i class="fa-solid fa-plus"></i> เพิ่มรายการ
               </button>
@@ -3813,8 +3813,12 @@
           if (!o.claimInfo || o.claimInfo.status === 'เปลี่ยนตัวใหม่แล้ว') return false;
         } else if (adminFilter !== 'ALL' && o.paymentStatus !== adminFilter) return false;
         if (q) {
-          const hay = (o.orderId + ' ' + o.fullName + ' ' + (o.recipientName || '') + ' ' + o.phone + ' ' + o.organization).toLowerCase();
-          if (hay.indexOf(q) === -1) return false;
+          const tokens = q.split(/\s+/).filter(Boolean);
+          const hay = [
+            o.orderId, o.fullName, o.recipientName, o.phone, o.organization,
+            o.itemsSummary, o.slipRefNo, o.trackingNumber
+          ].map(v => String(v || '').toLowerCase()).join(' ');
+          if (!tokens.every(t => hay.indexOf(t) > -1)) return false;
         }
         return true;
       });
@@ -5271,10 +5275,41 @@
       }
       const code = cleanRaw.toUpperCase();
       if (!code) return;
-      const o = adminOrders.find(x => x.orderId.toUpperCase() === code);
+      let o = adminOrders.find(x => String(x.orderId || '').toUpperCase() === code);
       if (!o) {
-        Swal.fire('ไม่พบใบจอง', 'ไม่พบรหัสคำสั่งจอง ' + code, 'warning');
-        return;
+        const tokens = cleanRaw.toLowerCase().split(/\s+/).filter(Boolean);
+        const matches = adminOrders.filter(x => {
+          const hay = [
+            x.orderId, x.fullName, x.recipientName, x.phone, x.organization, x.itemsSummary
+          ].map(v => String(v || '').toLowerCase()).join(' ');
+          return tokens.every(t => hay.indexOf(t) > -1);
+        });
+        if (matches.length === 1) {
+          o = matches[0];
+        } else if (matches.length > 1) {
+          const rowsHtml = matches.slice(0, 20).map(m =>
+            '<button type="button" onclick="Swal.close(); handleQuickScan(\'' + escapeHtml(m.orderId) + '\')" ' +
+            'class="w-full text-left border border-slate-200 hover:border-red-400 hover:bg-red-50 rounded-xl p-2.5 transition mb-1.5">' +
+            '<div class="flex items-center justify-between gap-2">' +
+            '<span class="font-bold text-red-700 text-xs">' + escapeHtml(m.orderId) + '</span>' +
+            '<span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">' + escapeHtml(m.paymentStatus || '-') + '</span>' +
+            '</div>' +
+            '<p class="font-semibold text-sm text-slate-800 mt-0.5">' + escapeHtml(m.fullName || '-') + '</p>' +
+            '<p class="text-[11px] text-slate-500">' + escapeHtml(m.organization || '-') + ' | ' + escapeHtml(m.phone || '-') + ' | ' + escapeHtml(m.itemsSummary || '-') + '</p>' +
+            '</button>'
+          ).join('');
+          Swal.fire({
+            title: 'พบ ' + matches.length + ' รายการที่ตรงกัน',
+            html: '<div class="max-h-80 overflow-y-auto text-left">' + rowsHtml + (matches.length > 20 ? '<p class="text-[11px] text-slate-400 text-center mt-1">แสดง 20 รายการแรก ลองพิมพ์นามสกุลหรือเบอร์เพิ่มได้ครับ</p>' : '') + '</div>',
+            showConfirmButton: false,
+            showCancelButton: true,
+            cancelButtonText: 'ปิด'
+          });
+          return;
+        } else {
+          Swal.fire('ไม่พบใบจอง', 'ไม่พบรหัสใบจอง ชื่อ นามสกุล หรือเบอร์โทร: ' + cleanRaw, 'warning');
+          return;
+        }
       }
       if (o.paymentStatus !== 'ยืนยันการชำระเงินแล้ว') {
         Swal.fire({
