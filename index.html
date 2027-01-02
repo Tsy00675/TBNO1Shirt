@@ -2348,6 +2348,9 @@
                   <button type="button" onclick="editActiveLiveChatFriendName()" class="text-[11px] text-sky-700 hover:text-sky-900 bg-sky-50 border border-sky-200 px-2 py-0.5 rounded-lg shrink-0" title="แก้ไขชื่อเรียก/หมายเหตุ">
                     <i class="fa-solid fa-pen"></i> แก้ชื่อ
                   </button>
+                  <button type="button" onclick="openLinkOrderToFriendModal(window.activeLiveChatUserId)" class="text-[11px] text-amber-800 hover:text-amber-950 bg-amber-50 border border-amber-300 px-2 py-0.5 rounded-lg shrink-0 font-semibold" title="ผูกใบจองที่สั่งไว้ก่อนแอดไลน์">
+                    <i class="fa-solid fa-link"></i> ผูกใบจอง
+                  </button>
                 </div>
                 <p id="lcHeaderSub" class="text-[11px] text-slate-500 truncate">-</p>
               </div>
@@ -10662,7 +10665,8 @@
                 <button type="button" onclick="editLineFriendById('${escapeHtml(f.userId)}')" class="bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap">
                   <i class="fa-solid fa-pen mr-1"></i> แก้ชื่อ
                 </button>
-                <button type="button" onclick="openLiveChatForFriend('${escapeHtml(f.userId)}')" class="bg-green-600 hover:bg-green-700 text-white px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap">
+                <button type="button" onclick="openLinkOrderToFriendModal('${escapeHtml(f.userId)}')" class="bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 px-2.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1" title="ผูกใบจองย้อนหลัง"><i class="fa-solid fa-link"></i> ผูกใบจอง</button>
+                      <button type="button" onclick="openLiveChatForFriend('${escapeHtml(f.userId)}')" class="bg-green-600 hover:bg-green-700 text-white px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap">
                   <i class="fa-regular fa-comments mr-1"></i> แชท
                 </button>
               </div>
@@ -11278,6 +11282,111 @@
           Swal.fire('ผิดพลาด', err.message || String(err), 'error');
         })
         .deleteChatQuickImage({ passcode: adminPasscode, id: id });
+    }
+
+  
+    // ---------------------------------------------------------
+    // Admin: ผูกใบจองย้อนหลังกับบัญชี LINE OA
+    // ---------------------------------------------------------
+    function openLinkOrderToFriendModal(userId) {
+      if (!userId) return;
+      const friend = (window.liveChatFriends || []).find(x => x.userId === userId) || {};
+      const fname = friend.customName || friend.displayName || userId.slice(0, 12);
+
+      Swal.fire({
+        title: 'ผูกใบจองกับ LINE',
+        width: 560,
+        html:
+          '<div class="text-left space-y-2.5 text-xs">' +
+          '  <div class="bg-green-50 border border-green-200 rounded-xl p-2.5 text-green-900">' +
+          '    บัญชี LINE: <strong>' + escapeHtml(fname) + '</strong>' +
+          '  </div>' +
+          '  <input id="swalLinkOrderSearch" type="text" placeholder="พิมพ์ค้นหาเลขใบจอง, ชื่อ, นามสกุล, เบอร์โทร หรือหน่วยงาน..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm outline-none focus:ring-2 focus:ring-amber-500">' +
+          '  <label class="inline-flex items-center gap-2 text-slate-700 cursor-pointer select-none">' +
+          '    <input id="swalLinkNotifyLine" type="checkbox" checked class="rounded text-green-600">' +
+          '    <span>ส่งข้อความแจ้งลูกค้าทาง LINE ทันทีหลังผูกสำเร็จ</span>' +
+          '  </label>' +
+          '  <div id="swalLinkOrderResults" class="max-h-72 overflow-y-auto space-y-1.5 pt-1"></div>' +
+          '</div>',
+        showConfirmButton: false,
+        showCancelButton: true,
+        cancelButtonText: 'ปิด',
+        didOpen: () => {
+          const inp = document.getElementById('swalLinkOrderSearch');
+          const resBox = document.getElementById('swalLinkOrderResults');
+          const renderMatches = () => {
+            const q = (inp.value || '').trim().toLowerCase();
+            const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
+            const all = (window.adminOrders || []).slice().sort((a, b) => (b.orderId || '').localeCompare(a.orderId || ''));
+            const filtered = tokens.length ? all.filter(o => {
+              const hay = [o.orderId, o.fullName, o.recipientName, o.phone, o.organization, o.itemsSummary].map(v => String(v || '').toLowerCase()).join(' ');
+              return tokens.every(t => hay.indexOf(t) > -1);
+            }) : all.slice(0, 25);
+
+            if (!filtered.length) {
+              resBox.innerHTML = '<p class="text-center text-slate-400 py-6">ไม่พบใบจองที่ตรงกัน</p>';
+              return;
+            }
+            resBox.innerHTML = filtered.slice(0, 25).map(o => {
+              const isMine = o.lineUserId === userId;
+              const hasOther = Boolean(o.lineUserId && !isMine);
+              return `
+                <div class="border ${isMine ? 'border-emerald-300 bg-emerald-50/70' : 'border-slate-200 bg-white'} rounded-xl p-2.5 flex items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span class="font-bold text-red-700">${escapeHtml(o.orderId)}</span>
+                      <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">${escapeHtml(o.paymentStatus || '-')}</span>
+                      ${isMine ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-600 text-white font-semibold">ผูกอยู่แล้ว</span>' : ''}
+                      ${hasOther ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold">ผูกคนอื่นอยู่</span>' : ''}
+                    </div>
+                    <p class="font-semibold text-slate-800 truncate mt-0.5">${escapeHtml(o.fullName || '-')}</p>
+                    <p class="text-[11px] text-slate-500 truncate">${escapeHtml(o.phone || '-')} | ${escapeHtml(o.organization || '-')} | ${escapeHtml(o.itemsSummary || '-')}</p>
+                  </div>
+                  ${isMine
+                    ? `<button type="button" onclick="submitAdminLinkOrder('${escapeHtml(o.orderId)}', '${escapeHtml(userId)}', true)" class="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold shrink-0">ถอดออก</button>`
+                    : `<button type="button" onclick="submitAdminLinkOrder('${escapeHtml(o.orderId)}', '${escapeHtml(userId)}', false)" class="bg-amber-600 hover:bg-amber-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold shrink-0">ผูกใบนี้</button>`
+                  }
+                </div>
+              `;
+            }).join('');
+          };
+          inp.addEventListener('input', renderMatches);
+          renderMatches();
+          setTimeout(() => inp.focus(), 100);
+        }
+      });
+    }
+
+    function submitAdminLinkOrder(orderId, lineUserId, unlink) {
+      const notifyEl = document.getElementById('swalLinkNotifyLine');
+      const notifyCustomer = notifyEl ? notifyEl.checked : false;
+      Swal.fire({ title: unlink ? 'กำลังยกเลิกการผูก...' : 'กำลังผูกใบจอง...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+      google.script.run
+        .withSuccessHandler(res => {
+          if (res && res.success) {
+            const ord = (window.adminOrders || []).find(x => x.orderId === orderId);
+            if (ord) {
+              ord.lineUserId = res.lineUserId || '';
+              ord.hasLine = Boolean(res.lineUserId);
+            }
+            renderAdminTable();
+            if (typeof loadLiveChatFriendsUI === 'function') loadLiveChatFriendsUI();
+            if (typeof loadFriendsTabData === 'function') loadFriendsTabData(true);
+            Swal.fire('สำเร็จ', res.message || 'อัปเดตการผูกใบจองแล้ว', 'success');
+          } else {
+            Swal.fire('ไม่สำเร็จ', (res && res.message) || '', 'error');
+          }
+        })
+        .withFailureHandler(err => {
+          Swal.fire('ผิดพลาด', err.message || String(err), 'error');
+        })
+        .adminLinkOrderToLineUser({
+          passcode: adminPasscode,
+          orderId: orderId,
+          lineUserId: lineUserId,
+          unlink: unlink,
+          notifyCustomer: notifyCustomer
+        });
     }
 
   </script>
