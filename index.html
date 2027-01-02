@@ -5008,7 +5008,8 @@
 
       const qrBox = document.getElementById('etQrCode');
       qrBox.innerHTML = '';
-      const qrText = appSettings.app_url ? (appSettings.app_url + '?tab=admin&scan=' + encodeURIComponent(o.orderId)) : o.orderId;
+      const qrBase1 = (appSettings.app_url && appSettings.app_url.indexOf('script.google.com') === -1) ? appSettings.app_url : 'https://tsy00675.github.io/TBNO1Shirt/';
+      const qrText = qrBase1 + '?tab=admin&scan=' + encodeURIComponent(o.orderId);
       new QRCode(qrBox, { text: qrText, width: 105, height: 105, colorDark: '#0f172a', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.L });
       document.getElementById('eTicketModal').classList.remove('hidden');
     }
@@ -6437,7 +6438,8 @@
           grp.forEach((o, idxInPage) => {
             const qrEl = document.getElementById('bagQr_' + pIdx + '_' + idxInPage);
             if (qrEl && typeof QRCode !== 'undefined') {
-              const qrTxt = appSettings.app_url ? (appSettings.app_url + '?tab=admin&scan=' + encodeURIComponent(o.orderId)) : o.orderId;
+              const qrBase2 = (appSettings.app_url && appSettings.app_url.indexOf('script.google.com') === -1) ? appSettings.app_url : 'https://tsy00675.github.io/TBNO1Shirt/';
+      const qrTxt = qrBase2 + '?tab=admin&scan=' + encodeURIComponent(o.orderId);
               new QRCode(qrEl, { text: qrTxt, width: 64, height: 64, colorDark: '#0f172a', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.L });
             }
           });
@@ -7954,7 +7956,7 @@
     }
 
     function openPromoQrModal() {
-      const baseUrl = (appSettings && appSettings.app_url) ? appSettings.app_url : window.location.href.split('?')[0];
+      const baseUrl = (appSettings && appSettings.app_url && appSettings.app_url.indexOf('script.google.com') === -1) ? appSettings.app_url : 'https://tsy00675.github.io/TBNO1Shirt/';
       const bgEl = document.getElementById('promoQrBgImg');
       if (bgEl) {
         bgEl.src = appSettings.a5_bg_url || DEFAULT_A5_BG_DATA_URI;
@@ -9270,7 +9272,7 @@
     }
 
     function getOrderPayUrl(orderId) {
-      const base = (appSettings && appSettings.app_url) ? String(appSettings.app_url).split('?')[0] : '';
+      const base = (appSettings && appSettings.app_url && appSettings.app_url.indexOf('script.google.com') === -1) ? String(appSettings.app_url).split('?')[0] : 'https://tsy00675.github.io/TBNO1Shirt/';
       if (!base) return '';
       return base + '?tab=pay&orderId=' + encodeURIComponent(orderId);
     }
@@ -10834,7 +10836,7 @@
         Swal.fire('ยังไม่ได้เลือกรายการ', 'กรุณาติ๊กเลือกใบจองที่ต้องการพิมพ์สติ๊กเกอร์อย่างน้อย 1 รายการครับ', 'info');
         return;
       }
-      const orders = (window.adminOrders || []).filter(o => uniqueIds.includes(o.orderId));
+      const orders = (window.allAdminOrders && window.allAdminOrders.length ? window.allAdminOrders : (typeof adminOrders !== 'undefined' ? adminOrders : [])).filter(o => uniqueIds.includes(o.orderId));
       if (!orders.length) return;
 
       const cardsHtml = orders.map(o => {
@@ -11317,7 +11319,7 @@
           const renderMatches = () => {
             const q = (inp.value || '').trim().toLowerCase();
             const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
-            const all = (window.adminOrders || []).slice().sort((a, b) => (b.orderId || '').localeCompare(a.orderId || ''));
+            const all = (window.allAdminOrders && window.allAdminOrders.length ? window.allAdminOrders : (typeof adminOrders !== 'undefined' ? adminOrders : [])).slice().sort((a, b) => (b.orderId || '').localeCompare(a.orderId || ''));
             const filtered = tokens.length ? all.filter(o => {
               const hay = [o.orderId, o.fullName, o.recipientName, o.phone, o.organization, o.itemsSummary].map(v => String(v || '').toLowerCase()).join(' ');
               return tokens.every(t => hay.indexOf(t) > -1);
@@ -11364,7 +11366,7 @@
       google.script.run
         .withSuccessHandler(res => {
           if (res && res.success) {
-            const ord = (window.adminOrders || []).find(x => x.orderId === orderId);
+            const ord = (window.allAdminOrders && window.allAdminOrders.length ? window.allAdminOrders : (typeof adminOrders !== 'undefined' ? adminOrders : [])).find(x => x.orderId === orderId);
             if (ord) {
               ord.lineUserId = res.lineUserId || '';
               ord.hasLine = Boolean(res.lineUserId);
